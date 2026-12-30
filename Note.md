@@ -14,6 +14,34 @@ Ponytail 的核心规则只有一条：先看已经有什么，再决定写什�
 如果需要生成项目的架构图，API 时序图，逻辑的流程图等，可以使用 **Archify**，Archify 是一个 Agent Skill，核心能力是把技术意图变成经过校验的可交互架构图。它支持五种图类型：架构图、工作流图、时序图、数据流图、生命周期图。
 它的关键机制是：Agent 生成结构化 JSON IR，Archify 对 Schema、布局、连线冲突进行校验后才渲染。如果校验失败，它会指出具体问题而非直接交付一张“看起来漂亮但有错”的图。此外，它支持比较两个架构快照，以 Before/Delta/After 方式标出变更。
 
+## 代码审查（PR-Agent）
+
+PR-Agent 是开源的 AI PR 审查工具（上游 qodo-ai/pr-agent，PyPI 包名 `pr-agent`）。本地 CLI 就能审 GitHub PR：读 PR → LLM 按内置 prompt 找问题 → 把意见发回 PR（行内评论 + 一条持久 review 评论）。本机装的是 `pr-agent 0.51.0`。
+
+### 原理
+- 输入：通过 GitHub API 取 PR 的 diff（以及标题/描述、已有评论）；用 `CONFIG__CUSTOM_MODEL_MAX_TOKENS` 控制模型上下文窗口（本项目设 128000）。
+- 处理：LiteLLM 调任意 OpenAI 兼容模型，按内置 review prompt（可叠加 `PR_REVIEWER__EXTRA_INSTRUCTIONS`）产出结构化意见：文件 + 行号 + 问题描述 + 可选 `text fix` 代码块。
+- 输出：GitHub 行内 review comment + 一条 persistent review 评论（重复运行更新同一条，不刷屏）。每条评论带 `<!-- pr-agent-dedup: ... -->` 幂等标记用于去重；但换模型/改指令后 dedup id 会变，同一问题可能被重报，这时在 extra instructions 里写明「勿重报已处理项」。
+- 模型接入：`CONFIG__MODEL=openai/<model>` 配 `OPENAI__API_BASE` 指向任意 OpenAI 兼容端点（DeepSeek、GLM 等），`OPENAI__KEY` 填 key；`GITHUB__USER_TOKEN` 用 `gh auth token` 即可。
+- 它只读 PR 发评论、不改代码；finding 仍需人工核实（经验：先复现再修——成立的写红测再修，不成立的带代码/测试证据在 PR 评论逐条回覆）。
+
+### 使用方式
+- 安装：`pip install pr-agent==0.51.0`（Windows 下命令在 Python Scripts 目录，如 `...\Python\...\Scripts\pr-agent.exe`）；需已 `gh auth login`。
+- 关键环境变量（双下划线对应 pr-agent 配置节）：
+  - `GITHUB__USER_TOKEN=$(gh auth token)`
+  - `OPENAI__KEY=<API key>`、`OPENAI__API_BASE=https://api.deepseek.com`（或其它兼容端点）
+  - `CONFIG__MODEL=openai/deepseek-chat`
+  - `CONFIG__CUSTOM_MODEL_MAX_TOKENS=128000`、`CONFIG__FALLBACK_MODELS='[]'`、`LITELLM_LOCAL_MODEL_COST_MAP=True`
+  - `PR_REVIEWER__EXTRA_INSTRUCTIONS='...'`（只报新发现、勿重报已处理项、输出精简、语言）
+- 命令：`pr-agent --pr_url=<PR URL> review`；`doctor` 自检模型/配置；还有 `describe`（生成 PR 描述）、`improve`（带可提交修复建议）、`ask "问题"`。
+- 本仓库包装脚本：`tools/pr-agent/run-pr-agent.sh <PR_URL> "<extra instructions>" [model]`。key 放仓库外 `~/.pr-agent.env`（格式见 `tools/pr-agent/pr-agent.env.example`）。
+- 经验：`deepseek-flash` 在大 diff 上可能 `finish_reason: length` 返回空内容 → 换 `deepseek-chat`；GLM 免费额度容易限流；GitHub 上请求 `copilot-pull-request-reviewer[bot]` 当 reviewer，实测私有仓常被静默忽略，所以以本地 PR-Agent 为主；review 循环超 3 轮仍有新 issue 要转人工 review。
+
+### 换电脑
+- 结论：**CLI 不用入库，新电脑重装即可**。`pr-agent` 只是 PyPI 上的 Python 包，`pip install pr-agent==0.51.0` 一条命令；把 site-packages/可执行文件放进 git 又大又是平台相关，还混第三方代码。本仓库是 public，**API key 绝不能进仓**。
+- 建议入库的只有无 secret 的轻量文件（已放在 `tools/pr-agent/`）：包装脚本 + `pr-agent.env.example`。
+- 新电脑四步：`pip install pr-agent==0.51.0` → `gh auth login` → 照 `pr-agent.env.example` 填写 `~/.pr-agent.env`（放自己的 key）→ `tools/pr-agent/run-pr-agent.sh <PR_URL>`。
+
 ## 前端开发
 - Open Design
 适合“方向不明确、需要先看画面感”的情况。它可以快速产出可丢弃的原型或 HTML demo，帮你把模糊的设计目标变成具体的视觉方向。它比单纯的 Skill 重得多，需要更多设置和工作流投入，但如果你的目标是“让设计工件和编码 Agent 活在同一个工作流里”，它是对口的。
