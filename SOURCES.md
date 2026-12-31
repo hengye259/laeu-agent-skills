@@ -18,7 +18,7 @@ This project-level skill collection was assembled from two MIT-licensed upstream
 - Commit: `558baad362af1352fb24c7998d758ba15ed8d581`
 - License: MIT — Copyright (c) 2026 Matt Pocock
 - License copy: [LICENSE-mattpocock](./LICENSE-mattpocock)
-- Included (13 directories copied from their category folders into flat skill names):
+- Included (15 directories copied from their category folders into flat skill names):
   - `productivity/grill-me`
   - `productivity/handoff`
   - `engineering/to-tickets`
@@ -32,6 +32,8 @@ This project-level skill collection was assembled from two MIT-licensed upstream
   - `engineering/research`
   - `engineering/setup-matt-pocock-skills`
   - `engineering/tdd` (installed as `tdd`; preferred over pstack's conflicting `tdd` because `implement-spec` calls `tdd` for the generic red→green loop)
+  - `engineering/codebase-design` (added 2026-12-31: shared deep-module vocabulary; dependency of `improve-codebase-architecture`)
+  - `engineering/improve-codebase-architecture` (added 2026-12-31: scan a codebase for deepening opportunities → HTML report → grill through one)
 - Excluded: `productivity/grilling` (already present in user-level skills and not overwritten), `productivity/teach` (name conflict with pstack `teach`), and all other Matt skills outside the owner's selected list.
 
 ## Naming / scope notes
